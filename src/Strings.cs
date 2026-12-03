@@ -15,6 +15,9 @@ namespace Dopomoha
         public const string RelaunchAsAdmin = "Перезапустити від імені адміністратора";
         public const string AddDesktopShortcut = "Додати ярлик на робочий стіл для всіх користувачів";
         public const string StartWithWindows = "Запускати разом з Windows для всіх користувачів";
+        public const string AddFirewallRules = "Додати правила брандмауера для всіх мереж";
+        public static string FirewallRuleName(int port) => "Допомога (вхідний TCP " + port + ")";
+        public const string FirewallRuleDescription = "Дозволяє комп'ютеру батьків з'єднатися з вікном «Надати допомогу».";
         public const string AskHelp = "Попросити допомоги";
         public const string ParentConsent = "Помічник бачитиме ваш екран і керуватиме мишею та клавіатурою, доки ви не натиснете «Завершити допомогу».";
         public const string SetupFailed = "Не вдалося виконати дію. Потрібні права адміністратора.";

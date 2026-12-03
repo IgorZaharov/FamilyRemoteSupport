@@ -1,6 +1,6 @@
 # Dopomoha (Допомога): remote help for your parents
 
-`dist\Dopomoha.exe` is one file of about 120 KB. It runs on Windows 11 with nothing to install, because it uses the .NET Framework 4.8 that is part of Windows. The same file runs on your PC and on your parents' PC. All text on screen is Ukrainian.
+`dist\Dopomoha.exe` is one file of about 121 KB. It runs on Windows 11 with nothing to install, because it uses the .NET Framework 4.8 that is part of Windows. The same file runs on your PC and on your parents' PC. All text on screen is Ukrainian.
 
 ## How it works
 
@@ -19,20 +19,21 @@ Nothing listens on your parents' PC, and the app never reconnects by itself. Eac
 - The code is a one-time password for SPAKE2 (a key exchange that proves both sides know the code). An attacker gets one guess per attempt and cannot test codes offline. After three wrong codes, your parents must click the button again, and a new code appears.
 - All traffic is encrypted with AES-256 and authenticated with HMAC-SHA256. Changed, replayed or reordered data ends the session.
 - The app sends only screen pictures, mouse and keyboard events, and clipboard text. Copied files and pictures are ignored, so the app cannot transfer files.
-- Settings are in the registry key `HKCU\Software\Dopomoha`. The setup buttons for all users also write `HKLM\Software\Dopomoha` (the helper's address), the `Dopomoha` value in `HKLM\Software\Microsoft\Windows\CurrentVersion\Run`, a copy of the exe in `C:\Program Files\Dopomoha`, and a shortcut on the common desktop.
+- Settings are in the registry key `HKCU\Software\Dopomoha`. The setup buttons for all users also write `HKLM\Software\Dopomoha` (the helper's address), the `Dopomoha` value in `HKLM\Software\Microsoft\Windows\CurrentVersion\Run`, a copy of the exe in `C:\Program Files\Dopomoha`, a shortcut on the common desktop, and the inbound firewall rule "Допомога (вхідний TCP 47821)".
 
 ## The windows
 
 Both windows have no standard title bar. On Windows 11 (build 22621 or later) they use the Mica material and follow the light or dark app theme. On older systems they get a solid background. You drag a window by any empty area.
 
-The main window has these buttons. A button that is already done is disabled and shows a green check mark.
+The main window has these buttons. A setup button that is not done yet has a pulsing yellow glow, which asks the user to press it. If "Animation effects" is off in the Windows accessibility settings, the glow stays still. A button that is already done is disabled, has no glow, and shows a green check mark.
 
 1. "Перезапустити від імені адміністратора" starts the app again with administrator rights (UAC). Done when the app runs as administrator.
 2. "Додати ярлик на робочий стіл для всіх користувачів" puts a shortcut on the desktop of every user. Done when the shortcut exists and points to the copy in Program Files.
 3. "Запускати разом з Windows для всіх користувачів" starts the app minimized when any user signs in. Done when the start entry exists.
-4. "Попросити допомоги" shows the code and the instruction to read it to the helper by phone.
+4. "Додати правила брандмауера для всіх мереж" adds an inbound Windows Firewall rule for TCP port 47821 (or the `--port` value) in the Domain, Private and Public profiles. Done when the rule exists, is on, and covers all three profiles. Only the helper's PC needs this rule, because only the helper's window listens.
+5. "Попросити допомоги" shows the code and the instruction to read it to the helper by phone.
 
-Buttons 2 and 3 need administrator rights. Without them, the app asks with UAC. Because other users cannot start a file in your profile, both buttons first copy the exe to `C:\Program Files\Dopomoha` and point there. They also copy the helper's address to `HKLM`, so that every user gets it.
+Buttons 2, 3 and 4 need administrator rights. Without them, the app asks with UAC. Because other users cannot start a file in your profile, buttons 2 and 3 first copy the exe to `C:\Program Files\Dopomoha` and point there. They also copy the helper's address to `HKLM`, so that every user gets it.
 
 The small "Надати допомогу" button at the bottom opens the helper's window. It shows the router setup steps, the code field and the "Підключитися" button. The app listens on the TCP port only while this window is open.
 
@@ -40,7 +41,7 @@ The small "Надати допомогу" button at the bottom opens the helper'
 
 1. Copy `Dopomoha.exe` to your PC and start it. To open the helper's window directly, start it with `--helper`.
 2. Click "Надати допомогу" at the bottom of the window.
-3. If Windows Defender Firewall asks, allow access on private networks.
+3. Click "Додати правила брандмауера для всіх мереж" in the main window and approve UAC. Without this rule, Windows Defender Firewall asks when the window first listens, and it allows only the network type that you select.
 4. On your router, forward TCP port 47821 to the local address that the window shows (for example 192.168.0.105).
 5. Give your PC a fixed local address in the router (a DHCP reservation), so that the forward keeps working.
 6. Get a name that follows your public address, for example the DDNS service that many routers include. Without DDNS, you must update the address on your parents' PC each time your provider changes your public IP.
@@ -82,13 +83,13 @@ You need the .NET SDK (any recent version) for its C# compiler. No packages are 
 
 The script builds `dist\Dopomoha.exe`, then builds and runs `tests\Tests.cs`. The tests move the mouse pointer and use the clipboard for a moment, and then put both back.
 
-Optional command-line options: `--helper` (open the helper's window), `--address host:port`, `--port N`, `--minimized`. The app uses `--install shortcut` and `--install autostart` internally, with administrator rights.
+Optional command-line options: `--helper` (open the helper's window), `--address host:port`, `--port N`, `--minimized`. The app uses `--install shortcut`, `--install autostart` and `--install firewall` internally, with administrator rights.
 
 ## Test plan
 
 ### 1. Local test (done)
 
-The automated tests (92 checks) cover the group math, the handshake with right and wrong codes, tampering, the encrypted link, a real screen frame, mouse coordinates on real pixels, keys typed into a real text box, the keyboard hook, the clipboard rules, that every UI text is Ukrainian, that both windows draw in the light and dark theme with a transparent background for Mica, the code field, and the helper's flow: a code typed before the request, a wrong code with the tries left, the right code that opens the viewer, and a request that the parents cancel. The test "injected mouse lands on the right pixel (real cursor)" sometimes fails by one pixel at the screen edge. Run the tests again if it does.
+The automated tests (98 checks) cover the group math, the handshake with right and wrong codes, tampering, the encrypted link, a real screen frame, mouse coordinates on real pixels, keys typed into a real text box, the keyboard hook, the clipboard rules, that every UI text is Ukrainian, that both windows draw in the light and dark theme with a transparent background for Mica, the yellow glow (drawn only around buttons that are not done, and repainted on a timer when Windows animations are on), a read-only check of the firewall rules, the code field, and the helper's flow: a code typed before the request, a wrong code with the tries left, the right code that opens the viewer, and a request that the parents cancel. The test "injected mouse lands on the right pixel (real cursor)" sometimes fails by one pixel at the screen edge. Run the tests again if it does.
 
 The setup buttons for all users change the system, so the automated tests do not run them. Test them by hand (see below).
 
@@ -105,8 +106,9 @@ A live test with two copies on one PC showed these results:
 1. Start the app as a normal user. The first three buttons are enabled, without check marks.
 2. Click "Додати ярлик на робочий стіл для всіх користувачів" and approve UAC. The button shows a green check mark, and the shortcut is on the desktop.
 3. Click "Запускати разом з Windows для всіх користувачів" and approve UAC. The button shows a green check mark. Sign out and in: the app starts minimized.
-4. Click "Перезапустити від імені адміністратора" and approve UAC. The app opens again, and all three buttons show green check marks.
-5. Sign in as another user. The shortcut works, and "Попросити допомоги" uses the helper's address without new setup.
+4. Click "Додати правила брандмауера для всіх мереж" and approve UAC. The button shows a green check mark. In "Windows Defender Firewall with Advanced Security", the inbound rule "Допомога (вхідний TCP 47821)" exists for all profiles.
+5. Click "Перезапустити від імені адміністратора" and approve UAC. The app opens again, and all four setup buttons show green check marks and no glow.
+6. Sign in as another user. The shortcut works, and "Попросити допомоги" uses the helper's address without new setup.
 
 ### 3. Home network test (you)
 

@@ -18,7 +18,7 @@ namespace Dopomoha
     {
         private readonly string addressOverride;
         private readonly TextBlock title, intro, consent, result, codeCaption, code, codeHint, status;
-        private readonly FluentButton adminButton, shortcutButton, autostartButton, helpButton, cancelButton, settingsButton, supportButton;
+        private readonly FluentButton adminButton, shortcutButton, autostartButton, firewallButton, helpButton, cancelButton, settingsButton, supportButton;
         private readonly object pendingLock = new object();
         private volatile bool cancelRequested;
         private TcpClient pendingClient;
@@ -38,9 +38,10 @@ namespace Dopomoha
             title = Add(new TextBlock(T.ParentTitle) { Font = Fonts.Subtitle });
             intro = Add(new TextBlock(T.ParentIntro) { Color = t => t.TextSecondary });
 
-            adminButton = Add(new FluentButton(T.RelaunchAsAdmin, ButtonKind.Standard, Icons.Shield) { Click = RelaunchAsAdmin });
-            shortcutButton = Add(new FluentButton(T.AddDesktopShortcut, ButtonKind.Standard, Icons.Link) { Click = () => RunSetup(Install.ShortcutArg) });
-            autostartButton = Add(new FluentButton(T.StartWithWindows, ButtonKind.Standard, Icons.Power) { Click = () => RunSetup(Install.AutostartArg) });
+            adminButton = Add(new FluentButton(T.RelaunchAsAdmin, ButtonKind.Standard, Icons.Shield) { Click = RelaunchAsAdmin, Glow = true });
+            shortcutButton = Add(new FluentButton(T.AddDesktopShortcut, ButtonKind.Standard, Icons.Link) { Click = () => RunSetup(Install.ShortcutArg), Glow = true });
+            autostartButton = Add(new FluentButton(T.StartWithWindows, ButtonKind.Standard, Icons.Power) { Click = () => RunSetup(Install.AutostartArg), Glow = true });
+            firewallButton = Add(new FluentButton(T.AddFirewallRules, ButtonKind.Standard, Icons.Globe) { Click = () => RunSetup(Install.FirewallArg), Glow = true });
             helpButton = Add(new FluentButton(T.AskHelp, ButtonKind.Accent) { Font = Fonts.BodyStrong, Click = StartRequest });
             consent = Add(new TextBlock(T.ParentConsent) { Font = Fonts.Caption, Color = t => t.TextSecondary });
             result = Add(new TextBlock("") { Font = Fonts.BodyStrong, Color = t => t.Info });
@@ -71,27 +72,28 @@ namespace Dopomoha
         {
             // As narrow as possible, but wide enough for the longest setup button on one line.
             int pad = Ui.S(20);
-            int widest = new[] { adminButton, shortcutButton, autostartButton }.Max(b => b.PreferredWidth);
+            int widest = SetupButtons.Max(b => b.PreferredWidth);
             int width = Math.Max(Ui.S(380), Math.Min(Ui.S(520), widest + 2 * pad + Ui.S(8))), inner = width - 2 * pad;
             int y = Ui.S(14);
             title.Bounds = new Rectangle(pad, y, width - pad - 2 * CaptionWidth, title.Measure(width - pad - 2 * CaptionWidth));
             y = title.Bounds.Bottom + Ui.S(4);
 
             bool start = !showingCode;
-            foreach (var w in new Widget[] { intro, adminButton, shortcutButton, autostartButton, helpButton, consent, result, settingsButton, supportButton })
+            foreach (var w in new Widget[] { intro, helpButton, consent, result, settingsButton, supportButton }.Concat(SetupButtons))
                 w.Visible = start;
             foreach (var w in new Widget[] { codeCaption, code, codeHint, status, cancelButton })
                 w.Visible = !start;
 
             if (start)
             {
-                y = Place(intro, pad, y, inner) + Ui.S(14);
-                foreach (var b in new[] { adminButton, shortcutButton, autostartButton })
+                // The gaps leave room for the yellow glow around buttons that are not done.
+                y = Place(intro, pad, y, inner) + Ui.S(16);
+                foreach (var b in SetupButtons)
                 {
                     b.Bounds = new Rectangle(pad, y, inner, Ui.S(36));
-                    y += Ui.S(36) + Ui.S(6);
+                    y += Ui.S(36) + Ui.S(12);
                 }
-                y += Ui.S(8);
+                y += Ui.S(6);
                 helpButton.Bounds = new Rectangle(pad, y, inner, Ui.S(44));
                 y = helpButton.Bounds.Bottom + Ui.S(8);
                 y = Place(consent, pad, y, inner);
@@ -132,11 +134,14 @@ namespace Dopomoha
 
         // ---------- Setup buttons ----------
 
+        private FluentButton[] SetupButtons => new[] { adminButton, shortcutButton, autostartButton, firewallButton };
+
         private void RefreshSetupState()
         {
             adminButton.Done = Install.IsElevated;
             shortcutButton.Done = Install.ShortcutPresent;
             autostartButton.Done = Install.AutostartPresent;
+            firewallButton.Done = Install.FirewallPresent(AppSettings.ListenPort);
         }
 
         private void RelaunchAsAdmin()
@@ -149,7 +154,7 @@ namespace Dopomoha
         {
             if (setupRunning) return;
             setupRunning = true;
-            shortcutButton.Enabled = autostartButton.Enabled = false;
+            shortcutButton.Enabled = autostartButton.Enabled = firewallButton.Enabled = false;
             bool? ok;
             try { ok = await Install.RunAsync(what); }
             finally { setupRunning = false; }

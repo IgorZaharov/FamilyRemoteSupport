@@ -19,7 +19,7 @@ namespace Dopomoha
 
         /// <summary>
         /// Command line (optional): --helper opens the support window, --address host:port,
-        /// --port N, --minimized (used by the start entry). "--install shortcut|autostart"
+        /// --port N, --minimized (used by the start entry). "--install shortcut|autostart|firewall"
         /// runs one setup action with administrator rights and exits (exit code 0 on success).
         /// </summary>
         [STAThread]
@@ -46,7 +46,7 @@ namespace Dopomoha
                 }
             }
 
-            if (install != null) return Install.Run(install, address) ? 0 : 1;
+            if (install != null) return Install.Run(install, address, port ?? AppSettings.ListenPort) ? 0 : 1;
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);

@@ -13,13 +13,14 @@ namespace Dopomoha
 {
     /// <summary>
     /// Setup for all users of the PC: a copy of the app in Program Files, a shortcut on the
-    /// common desktop, and a start entry in HKLM\...\Run. These need administrator rights.
-    /// A normal process asks for them with UAC and runs "--install shortcut|autostart".
+    /// common desktop, a start entry in HKLM\...\Run, and an inbound firewall rule for the
+    /// listen port in all network profiles. These need administrator rights. A normal process
+    /// asks for them with UAC and runs "--install shortcut|autostart|firewall".
     /// </summary>
     public static class Install
     {
         public const string RunValueName = "Dopomoha";
-        public const string ShortcutArg = "shortcut", AutostartArg = "autostart";
+        public const string ShortcutArg = "shortcut", AutostartArg = "autostart", FirewallArg = "firewall";
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         public static string InstallDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Dopomoha");
@@ -68,14 +69,72 @@ namespace Dopomoha
             }
         }
 
+        // ---------- Firewall (Windows Firewall COM API, HNetCfg.FwPolicy2) ----------
+
+        private const int TcpProtocol = 6, DirectionIn = 1, ActionAllow = 1, AllProfiles = 0x7FFFFFFF;
+        private const int DomainPrivatePublic = 1 | 2 | 4;
+
+        /// <summary>True if the inbound rule for the port exists, is on, and covers all three network profiles.</summary>
+        public static bool FirewallPresent(int port)
+        {
+            object policy = null, rules = null, rule = null;
+            try
+            {
+                policy = Activator.CreateInstance(System.Type.GetTypeFromProgID("HNetCfg.FwPolicy2"));
+                rules = Get(policy, "Rules");
+                try { rule = Call(rules, "Item", T.FirewallRuleName(port)); }
+                catch (TargetInvocationException) { return false; } // no rule with this name
+                return (bool)Get(rule, "Enabled")
+                    && (int)Get(rule, "Direction") == DirectionIn
+                    && (int)Get(rule, "Action") == ActionAllow
+                    && (int)Get(rule, "Protocol") == TcpProtocol
+                    && (Get(rule, "LocalPorts") as string) == port.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    && ((int)Get(rule, "Profiles") & DomainPrivatePublic) == DomainPrivatePublic;
+            }
+            catch (Exception) { return false; }
+            finally { Release(rule); Release(rules); Release(policy); }
+        }
+
+        /// <summary>Replaces the rule with one inbound TCP rule for the port in all network profiles.</summary>
+        private static void AddFirewallRule(int port)
+        {
+            object policy = null, rules = null, rule = null;
+            try
+            {
+                policy = Activator.CreateInstance(System.Type.GetTypeFromProgID("HNetCfg.FwPolicy2"));
+                rules = Get(policy, "Rules");
+                Call(rules, "Remove", T.FirewallRuleName(port)); // no error if it does not exist
+                rule = Activator.CreateInstance(System.Type.GetTypeFromProgID("HNetCfg.FWRule"));
+                Set(rule, "Name", T.FirewallRuleName(port));
+                Set(rule, "Description", T.FirewallRuleDescription);
+                Set(rule, "Protocol", TcpProtocol);
+                Set(rule, "LocalPorts", port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                Set(rule, "Direction", DirectionIn);
+                Set(rule, "Action", ActionAllow);
+                Set(rule, "Profiles", AllProfiles);
+                Set(rule, "Enabled", true);
+                Call(rules, "Add", rule);
+            }
+            finally { Release(rule); Release(rules); Release(policy); }
+        }
+
+        private static object Get(object o, string name) => o.GetType().InvokeMember(name, BindingFlags.GetProperty, null, o, null);
+        private static void Set(object o, string name, object value) => o.GetType().InvokeMember(name, BindingFlags.SetProperty, null, o, new[] { value });
+        private static object Call(object o, string name, params object[] args) => o.GetType().InvokeMember(name, BindingFlags.InvokeMethod, null, o, args);
+
         // ---------- Actions (need administrator rights) ----------
 
         /// <summary>Runs one setup action in this process. Returns false on failure.</summary>
-        public static bool Run(string what, string helperAddress)
+        public static bool Run(string what, string helperAddress, int port)
         {
             if (!IsElevated) return false;
             try
             {
+                if (what == FirewallArg)
+                {
+                    AddFirewallRule(port);
+                    return FirewallPresent(port);
+                }
                 CopyToProgramFiles();
                 if (!string.IsNullOrWhiteSpace(helperAddress) && AppSettings.TryParseAddress(helperAddress, out _, out _))
                     AppSettings.MachineHelperAddress = helperAddress.Trim();
@@ -127,8 +186,9 @@ namespace Dopomoha
         public static Task<bool?> RunAsync(string what)
         {
             var address = AppSettings.HelperAddress;
-            if (IsElevated) return Task.Run(() => (bool?)Run(what, address));
-            var args = "--install " + what;
+            int port = AppSettings.ListenPort;
+            if (IsElevated) return Task.Run(() => (bool?)Run(what, address, port));
+            var args = "--install " + what + " --port " + port.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (AppSettings.TryParseAddress(address, out _, out _)) args += " --address \"" + address.Trim() + "\"";
             return Task.Run(() => StartElevated(args, true));
         }

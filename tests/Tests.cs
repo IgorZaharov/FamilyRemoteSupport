@@ -598,6 +598,44 @@ static class Tests
         entry.Digits = "987 654 321";
         Check(entry.Digits == "987654", "code entry: paste keeps 6 digits");
 
+        // A button that is not done glows yellow outside its bounds. A done button does not glow.
+        foreach (var done in new[] { false, true })
+        {
+            var gb = new FluentButton("x", ButtonKind.Standard) { Glow = true, Bounds = new System.Drawing.Rectangle(20, 20, 120, 36) };
+            gb.Done = done;
+            using (var bmp = new System.Drawing.Bitmap(160, 76, System.Drawing.Imaging.PixelFormat.Format32bppPArgb))
+            {
+                using (var g = System.Drawing.Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    gb.Paint(g, Theme.LightTheme(), WidgetState.None);
+                }
+                var outside = bmp.GetPixel(80, 17); // 3 pixels above the button
+                bool yellow = outside.A > 20 && outside.R > 150 && outside.G > 100 && outside.B < 80;
+                Check(done ? outside.A == 0 : yellow, done ? "done button has no glow" : "button that is not done glows yellow (" + outside + ")");
+            }
+            Check(gb.Animating == !done, done ? "done button does not animate" : "glowing button animates");
+        }
+
+        // The window repaints the glow on its own, and the glow strength changes over time.
+        using (var main = new MainForm("127.0.0.1:1", false))
+        {
+            main.Show();
+            Pump(() => false, 300);
+            bool anyGlow = main.GetType().GetField("adminButton", BindingFlags.NonPublic | BindingFlags.Instance) != null;
+            int before = main.PaintCount;
+            var pulses = new List<float>();
+            Pump(() => { pulses.Add(main.GlowPulse); return false; }, 1000);
+            int paints = main.PaintCount - before;
+            bool glowing = new[] { "adminButton", "shortcutButton", "autostartButton", "firewallButton" }
+                .Any(f => ((FluentButton)main.GetType().GetField(f, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(main)).Glowing);
+            if (!Native.ClientAreaAnimationsEnabled()) Check(pulses.All(v => v == 1f), "glow stays still when Windows animations are off");
+            else if (glowing) Check(paints >= 10 && pulses.Max() - pulses.Min() > 0.3f, $"glow pulses ({paints} repaints in 1 s, strength {pulses.Min():0.00} to {pulses.Max():0.00})");
+            else Check(paints < 5, "no repaints when all setup buttons are done");
+            main.Close();
+            Pump(() => false, 200);
+        }
+
         // A done button is disabled.
         var b = new FluentButton("x") { Done = true };
         Check(!b.Enabled && b.Done, "done button is disabled");
@@ -611,7 +649,9 @@ static class Tests
         Check(Install.ShortcutPath.EndsWith(T.AppName + ".lnk") &&
               Install.ShortcutPath.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory)), "shortcut is on the common desktop");
         Check(Install.SamePath(@"C:\A\b.exe", @"c:\a\B.EXE") && !Install.SamePath(@"C:\A\b.exe", @"C:\A\c.exe"), "path comparison ignores case");
-        if (!Install.IsElevated) Check(!Install.Run(Install.ShortcutArg, null), "setup refuses to run without administrator rights");
+        if (!Install.IsElevated) Check(!Install.Run(Install.ShortcutArg, null, 47821) && !Install.Run(Install.FirewallArg, null, 47821), "setup refuses to run without administrator rights");
+        bool fw = Install.FirewallPresent(47821);
+        Check(!Install.FirewallPresent(1), "firewall check reads the rules without error (rule for port 47821: " + (fw ? "present" : "absent") + ")");
     }
 
     // ---------- support window flow ----------

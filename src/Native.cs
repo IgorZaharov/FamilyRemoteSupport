@@ -100,5 +100,15 @@ namespace Dopomoha
         [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr hdc);
         [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
         [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr hdc);
+
+        // ---- System settings ----
+        [DllImport("user32.dll")] private static extern bool SystemParametersInfo(int action, int param, out int value, int winIni);
+
+        /// <summary>The "Show animations in Windows" setting (SPI_GETCLIENTAREAANIMATION).</summary>
+        public static bool ClientAreaAnimationsEnabled()
+        {
+            try { return !SystemParametersInfo(0x1042, 0, out var on, 0) || on != 0; }
+            catch (EntryPointNotFoundException) { return true; }
+        }
     }
 }

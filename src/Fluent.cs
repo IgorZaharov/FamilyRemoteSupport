@@ -18,7 +18,7 @@ namespace Dopomoha
         public Color Text, TextSecondary, TextDisabled, Background;
         public Color Fill, FillHover, FillPressed, FillDisabled, Stroke;
         public Color Accent, AccentHover, AccentPressed, AccentDisabled, OnAccent;
-        public Color Success, Error, Info, CaptionHover, CaptionPressed, CloseHover;
+        public Color Success, Error, Info, CaptionHover, CaptionPressed, CloseHover, Glow;
 
         public static bool SystemIsDark()
         {
@@ -55,6 +55,7 @@ namespace Dopomoha
             CaptionHover = Color.FromArgb(10, 0, 0, 0),
             CaptionPressed = Color.FromArgb(18, 0, 0, 0),
             CloseHover = Color.FromArgb(196, 43, 28),
+            Glow = Color.FromArgb(240, 175, 0),
         };
 
         public static Theme DarkTheme() => new Theme
@@ -80,6 +81,7 @@ namespace Dopomoha
             CaptionHover = Color.FromArgb(15, 255, 255, 255),
             CaptionPressed = Color.FromArgb(10, 255, 255, 255),
             CloseHover = Color.FromArgb(196, 43, 28),
+            Glow = Color.FromArgb(255, 205, 40),
         };
     }
 
@@ -87,7 +89,7 @@ namespace Dopomoha
     public static class Icons
     {
         public const string Close = "\uE8BB", Minimize = "\uE921", Check = "\uE73E", Shield = "\uEA18",
-            Link = "\uE71B", Power = "\uE7E8";
+            Link = "\uE71B", Power = "\uE7E8", Globe = "\uE774";
 
         private static FontFamily family;
 
@@ -183,6 +185,12 @@ namespace Dopomoha
         public virtual bool HandleChar(char c) => false;
         public virtual ContextMenuStrip Menu => null;
 
+        /// <summary>True while the widget changes on its own (the window then repaints it about 30 times a second).</summary>
+        public virtual bool Animating => false;
+
+        /// <summary>The area that the widget paints, which can be larger than <see cref="Bounds"/>.</summary>
+        public virtual Rectangle PaintBounds => Bounds;
+
         protected static GraphicsPath Round(RectangleF r, float radius)
         {
             var p = new GraphicsPath();
@@ -259,6 +267,14 @@ namespace Dopomoha
         public string Text { get => text; set { if (text != value) { text = value; Changed(); } } }
         public string Glyph { get => glyph; set { if (glyph != value) { glyph = value; Changed(); } } }
 
+        /// <summary>A yellow pulsing glow asks the user to press the button. It shows only while the button is enabled and not done.</summary>
+        public bool Glow;
+        public static int GlowSize => Ui.S(7);
+
+        public bool Glowing => Glow && Visible && Enabled && !done;
+        public override bool Animating => Glowing;
+        public override Rectangle PaintBounds => Glowing ? Rectangle.Inflate(Bounds, GlowSize + 1, GlowSize + 1) : Bounds;
+
         /// <summary>A done button is disabled and shows a green check mark in front of its text.</summary>
         public bool Done
         {
@@ -275,6 +291,8 @@ namespace Dopomoha
             var r = new RectangleF(Bounds.X + 0.5f, Bounds.Y + 0.5f, Bounds.Width - 1, Bounds.Height - 1);
             bool hover = Enabled && (s & WidgetState.Hover) != 0, pressed = Enabled && (s & WidgetState.Pressed) != 0;
             Color textColor;
+            float pulse = Owner?.GlowPulse ?? 1f;
+            if (Glowing) DrawGlow(g, t, r, pulse);
 
             if (Kind == ButtonKind.Link)
             {
@@ -303,6 +321,9 @@ namespace Dopomoha
                 {
                     using (var b = new SolidBrush(fill)) g.FillPath(b, path);
                     using (var p = new Pen(stroke, 1)) g.DrawPath(p, path);
+                    if (Glowing)
+                        using (var p = new Pen(Color.FromArgb((int)(140 + 115 * pulse), t.Glow), Ui.Scale * 1.5f))
+                            g.DrawPath(p, path);
                 }
             }
 
@@ -333,6 +354,23 @@ namespace Dopomoha
                 g.DrawString(text, Font, b, textRect, format);
             format.Dispose();
             if ((s & WidgetState.Focused) != 0) DrawFocus(g, t, Bounds);
+        }
+
+        /// <summary>Soft rings around the button. They fade out to the outside, and their strength follows <paramref name="pulse"/> (0 to 1).</summary>
+        private static void DrawGlow(Graphics g, Theme t, RectangleF r, float pulse)
+        {
+            int n = GlowSize;
+            float level = 0.35f + 0.65f * pulse;
+            for (int i = n; i >= 1; i--)
+            {
+                float k = 1f - (i - 1f) / n;
+                int alpha = (int)(level * 110 * k * k);
+                if (alpha <= 0) continue;
+                var ring = RectangleF.Inflate(r, i, i);
+                using (var path = Round(ring, Ui.S(4) + i))
+                using (var p = new Pen(Color.FromArgb(alpha, t.Glow), 1.5f))
+                    g.DrawPath(p, path);
+            }
         }
 
         public override bool HandleKey(Keys key)
@@ -491,6 +529,12 @@ namespace Dopomoha
         protected Theme Th = Theme.FromSystem();
         public bool MicaActive { get; private set; }
         protected readonly CaptionButton CloseButton, MinimizeButton;
+        private readonly Timer animation = new Timer { Interval = 33 };
+        private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        private readonly bool animationsEnabled = Native.ClientAreaAnimationsEnabled();
+
+        /// <summary>The glow strength, from 0 to 1, one pulse every 1.6 seconds. Always 1 if Windows animations are off.</summary>
+        public float GlowPulse => animationsEnabled ? (float)(0.5 - 0.5 * Math.Cos(clock.Elapsed.TotalSeconds * 2 * Math.PI / 1.6)) : 1f;
 
         public static int CaptionWidth => Ui.S(46);
         public static int CaptionHeight => Ui.S(32);
@@ -511,6 +555,17 @@ namespace Dopomoha
             if (minimizeBox) MinimizeButton = Add(new CaptionButton(Icons.Minimize, false) { Click = () => WindowState = FormWindowState.Minimized });
 
             SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+            animation.Tick += (s, e) => Animate();
+        }
+
+        /// <summary>Repaints only the widgets that animate, and only while the window is on screen.</summary>
+        private void Animate()
+        {
+            if (!animationsEnabled || !Visible || WindowState == FormWindowState.Minimized) return;
+            Rectangle? area = null;
+            foreach (var w in widgets)
+                if (w.Visible && w.Animating) area = area.HasValue ? Rectangle.Union(area.Value, w.PaintBounds) : w.PaintBounds;
+            if (area.HasValue) Invalidate(area.Value);
         }
 
         protected override void Dispose(bool disposing)
@@ -518,6 +573,7 @@ namespace Dopomoha
             if (disposing)
             {
                 SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+                animation.Dispose();
                 buffer?.Dispose();
                 buffer = null;
             }
@@ -584,6 +640,7 @@ namespace Dopomoha
         {
             base.OnHandleCreated(e);
             ApplyBackdrop();
+            animation.Start();
             Native.SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, Native.SWP_FRAMECHANGED | Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
             PlaceCaptionButtons();
         }
@@ -646,8 +703,12 @@ namespace Dopomoha
 
         protected override void OnPaintBackground(PaintEventArgs e) { }
 
+        /// <summary>How many times the window was painted (the tests use it to see the animation).</summary>
+        public int PaintCount { get; private set; }
+
         protected override void OnPaint(PaintEventArgs e)
         {
+            PaintCount++;
             var size = ClientSize;
             if (size.Width <= 0 || size.Height <= 0) return;
             if (buffer == null || buffer.Size != size)
@@ -655,9 +716,14 @@ namespace Dopomoha
                 buffer?.Dispose();
                 buffer = new Dib(size);
             }
-            using (var g = Graphics.FromImage(buffer.Bitmap)) Render(g, MicaActive);
+            var clip = Rectangle.Intersect(e.ClipRectangle, new Rectangle(Point.Empty, size));
+            using (var g = Graphics.FromImage(buffer.Bitmap))
+            {
+                g.SetClip(clip);
+                Render(g, MicaActive);
+            }
             var hdc = e.Graphics.GetHdc();
-            try { Native.BitBlt(hdc, 0, 0, size.Width, size.Height, buffer.Hdc, 0, 0, Native.SRCCOPY); }
+            try { Native.BitBlt(hdc, clip.X, clip.Y, clip.Width, clip.Height, buffer.Hdc, clip.X, clip.Y, Native.SRCCOPY); }
             finally { e.Graphics.ReleaseHdc(hdc); }
         }
 
