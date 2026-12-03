@@ -1,0 +1,7 @@
+# Build output (made by build.ps1)
+obj/
+dist/
+
+# Local tool state
+.omc/
+.vs/

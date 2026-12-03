@@ -1,0 +1,127 @@
+# Dopomoha (Допомога): remote help for your parents
+
+`dist\Dopomoha.exe` is one file of about 120 KB. It runs on Windows 11 with nothing to install, because it uses the .NET Framework 4.8 that is part of Windows. The same file runs on your PC and on your parents' PC. All text on screen is Ukrainian.
+
+## How it works
+
+Your PC (the helper) waits for a request on one TCP port. Your router forwards that port to your PC. Your parents' router needs no change.
+
+1. Your parents phone you and click the green button "Попросити допомоги". This click is their approval.
+2. Their app shows a 6-digit code ("Ваш код") and connects to your PC.
+3. On your PC, the "Надати допомогу" window is open. You type the code that they read to you and click "Підключитися". You can type the code before or after their request arrives.
+4. You see their screen and control the mouse, the keyboard and the clipboard (text only).
+5. A yellow bar stays on top of their screen. They click "Завершити допомогу" to end the session at any time.
+
+Nothing listens on your parents' PC, and the app never reconnects by itself. Each session needs a new click and a new code.
+
+## Security
+
+- The code is a one-time password for SPAKE2 (a key exchange that proves both sides know the code). An attacker gets one guess per attempt and cannot test codes offline. After three wrong codes, your parents must click the button again, and a new code appears.
+- All traffic is encrypted with AES-256 and authenticated with HMAC-SHA256. Changed, replayed or reordered data ends the session.
+- The app sends only screen pictures, mouse and keyboard events, and clipboard text. Copied files and pictures are ignored, so the app cannot transfer files.
+- Settings are in the registry key `HKCU\Software\Dopomoha`. The setup buttons for all users also write `HKLM\Software\Dopomoha` (the helper's address), the `Dopomoha` value in `HKLM\Software\Microsoft\Windows\CurrentVersion\Run`, a copy of the exe in `C:\Program Files\Dopomoha`, and a shortcut on the common desktop.
+
+## The windows
+
+Both windows have no standard title bar. On Windows 11 (build 22621 or later) they use the Mica material and follow the light or dark app theme. On older systems they get a solid background. You drag a window by any empty area.
+
+The main window has these buttons. A button that is already done is disabled and shows a green check mark.
+
+1. "Перезапустити від імені адміністратора" starts the app again with administrator rights (UAC). Done when the app runs as administrator.
+2. "Додати ярлик на робочий стіл для всіх користувачів" puts a shortcut on the desktop of every user. Done when the shortcut exists and points to the copy in Program Files.
+3. "Запускати разом з Windows для всіх користувачів" starts the app minimized when any user signs in. Done when the start entry exists.
+4. "Попросити допомоги" shows the code and the instruction to read it to the helper by phone.
+
+Buttons 2 and 3 need administrator rights. Without them, the app asks with UAC. Because other users cannot start a file in your profile, both buttons first copy the exe to `C:\Program Files\Dopomoha` and point there. They also copy the helper's address to `HKLM`, so that every user gets it.
+
+The small "Надати допомогу" button at the bottom opens the helper's window. It shows the router setup steps, the code field and the "Підключитися" button. The app listens on the TCP port only while this window is open.
+
+## Set up your PC (the helper)
+
+1. Copy `Dopomoha.exe` to your PC and start it. To open the helper's window directly, start it with `--helper`.
+2. Click "Надати допомогу" at the bottom of the window.
+3. If Windows Defender Firewall asks, allow access on private networks.
+4. On your router, forward TCP port 47821 to the local address that the window shows (for example 192.168.0.105).
+5. Give your PC a fixed local address in the router (a DHCP reservation), so that the forward keeps working.
+6. Get a name that follows your public address, for example the DDNS service that many routers include. Without DDNS, you must update the address on your parents' PC each time your provider changes your public IP.
+
+Make sure that your provider does not use CGNAT (one public address shared by many customers). Compare the WAN address on your router status page with the address that a "what is my IP" website shows. If the two are different, port forwarding cannot work from outside. In that case, ask your provider for a public IPv4 address, or use IPv6 if both homes have it.
+
+## Set up your parents' PC (one time)
+
+1. Copy `Dopomoha.exe` to the PC and start it.
+2. Click "Налаштування" and type your DDNS name or public IP with the port, for example `myhome.ddns.net:47821`. Click "Зберегти".
+3. Click "Додати ярлик на робочий стіл для всіх користувачів" and "Запускати разом з Windows для всіх користувачів". Approve the UAC prompts. After this, use the shortcut "Допомога" on the desktop.
+
+If you download the exe through a browser or email, Windows SmartScreen can block it because it is not signed. To prevent this, copy it with a USB stick, or open its Properties and select "Unblock".
+
+## Short instruction for your parents (to print)
+
+> 1. Зателефонуйте помічнику.
+> 2. Відкрийте на робочому столі програму «Допомога».
+> 3. Натисніть зелену кнопку «Попросити допомоги».
+> 4. Продиктуйте помічнику код, який з'явиться на екрані.
+> 5. Щоб закінчити, натисніть червону кнопку «Завершити допомогу» вгорі екрана.
+
+## Known limits
+
+- Windows does not let a normal app control windows that run as administrator. To control them, ask your parents to click "Перезапустити від імені адміністратора" before the request. A UAC prompt ("Do you want to allow this app...") is on the secure desktop: even then, you see a frozen picture and cannot click it. Ask your parents to click "Так" themselves.
+- The port is set with `--port N` on the command line. The helper's window has no port field.
+- Ctrl+Alt+Del cannot be sent.
+- Sound is not sent.
+- With several monitors, you see all of them as one wide picture.
+- Keys are sent as physical key positions. Your parents' active keyboard language decides which letter appears.
+
+## Build from source
+
+You need the .NET SDK (any recent version) for its C# compiler. No packages are downloaded.
+
+```powershell
+.\build.ps1 -Test
+```
+
+The script builds `dist\Dopomoha.exe`, then builds and runs `tests\Tests.cs`. The tests move the mouse pointer and use the clipboard for a moment, and then put both back.
+
+Optional command-line options: `--helper` (open the helper's window), `--address host:port`, `--port N`, `--minimized`. The app uses `--install shortcut` and `--install autostart` internally, with administrator rights.
+
+## Test plan
+
+### 1. Local test (done)
+
+The automated tests (92 checks) cover the group math, the handshake with right and wrong codes, tampering, the encrypted link, a real screen frame, mouse coordinates on real pixels, keys typed into a real text box, the keyboard hook, the clipboard rules, that every UI text is Ukrainian, that both windows draw in the light and dark theme with a transparent background for Mica, the code field, and the helper's flow: a code typed before the request, a wrong code with the tries left, the right code that opens the viewer, and a request that the parents cancel. The test "injected mouse lands on the right pixel (real cursor)" sometimes fails by one pixel at the screen edge. Run the tests again if it does.
+
+The setup buttons for all users change the system, so the automated tests do not run them. Test them by hand (see below).
+
+A live test with two copies on one PC showed these results:
+
+- The request starts and the code appears.
+- A wrong code is refused with the number of tries left.
+- The right code opens the screen view.
+- A click in the view presses the real button on the parents' screen.
+- Ending the session from the parents' side closes the helper's view with a Ukrainian message.
+
+### 2. Setup buttons (you)
+
+1. Start the app as a normal user. The first three buttons are enabled, without check marks.
+2. Click "Додати ярлик на робочий стіл для всіх користувачів" and approve UAC. The button shows a green check mark, and the shortcut is on the desktop.
+3. Click "Запускати разом з Windows для всіх користувачів" and approve UAC. The button shows a green check mark. Sign out and in: the app starts minimized.
+4. Click "Перезапустити від імені адміністратора" and approve UAC. The app opens again, and all three buttons show green check marks.
+5. Sign in as another user. The shortcut works, and "Попросити допомоги" uses the helper's address without new setup.
+
+### 3. Home network test (you)
+
+Use two PCs in your home. Start the helper on PC A. On PC B, set the address to PC A's local address, for example `192.168.0.105:47821`. Then do these checks:
+
+1. Click the green button on PC B. A code appears. On PC A, open "Надати допомогу".
+2. Type a wrong code on PC A and click "Підключитися". The message shows "Залишилося спроб: 2".
+3. Type the right code. You see PC B's screen.
+4. Move the mouse, click, double-click, right-click, drag a window, and scroll.
+5. Open Notepad on PC B and type with English and Ukrainian layouts. Try Alt+Tab, the Windows key, Ctrl+C and Ctrl+V.
+6. Copy text on PC A and paste it on PC B. Then copy text on PC B and paste it on PC A.
+7. Copy a file in Explorer on PC A and try to paste it on PC B. Nothing must be pasted.
+8. Click "Завершити допомогу" on PC B. The session ends on both PCs.
+9. Start again and end with "Завершити сеанс" on PC A.
+
+### 4. Internet test (you)
+
+Most routers cannot connect to their own public address from inside the home network. For the first internet test, put PC B on a phone hotspot. Then repeat the checks above with the DDNS name or public IP. After that, do one real session with your parents by phone.
