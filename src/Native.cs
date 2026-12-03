@@ -101,6 +101,30 @@ namespace Dopomoha
         [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
         [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr hdc);
 
+        // ---- Layered window (helper's pointer ring) ----
+        [StructLayout(LayoutKind.Sequential)] public struct SIZE { public int cx, cy; }
+        [StructLayout(LayoutKind.Sequential)] public struct BLENDFUNCTION { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
+        [DllImport("user32.dll")] public static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref POINT dst, ref SIZE size,
+            IntPtr hdcSrc, ref POINT src, int key, ref BLENDFUNCTION blend, int flags);
+        [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int cmd);
+        [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
+        [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+        [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT p, int flags);
+        [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
+
+        /// <summary>The scale of the monitor at a point, as DPI (96 = 100%).</summary>
+        public static int DpiAt(System.Drawing.Point p)
+        {
+            try
+            {
+                var monitor = MonitorFromPoint(new POINT { X = p.X, Y = p.Y }, 2); // MONITOR_DEFAULTTONEAREST
+                if (GetDpiForMonitor(monitor, 0, out uint x, out _) == 0 && x >= 96) return (int)x; // MDT_EFFECTIVE_DPI
+            }
+            catch (DllNotFoundException) { }
+            catch (EntryPointNotFoundException) { }
+            return 96;
+        }
+
         // ---- System settings ----
         [DllImport("user32.dll")] private static extern bool SystemParametersInfo(int action, int param, out int value, int winIni);
 

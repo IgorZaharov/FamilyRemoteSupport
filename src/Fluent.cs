@@ -846,7 +846,7 @@ namespace Dopomoha
         }
 
         /// <summary>A 32-bit top-down DIB section. GDI+ draws into it with real alpha, then GDI copies it to the window.</summary>
-        private sealed class Dib : IDisposable
+        internal sealed class Dib : IDisposable
         {
             public readonly Size Size;
             public readonly Bitmap Bitmap;

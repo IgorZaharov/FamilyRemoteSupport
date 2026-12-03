@@ -46,6 +46,7 @@ static class Tests
         Run("frame decoder", FrameDecoderTests);
         Run("address", AddressTests);
         Run("mouse mapping", MouseMappingTests);
+        Run("pointer overlay", PointerOverlayTests);
         Run("keyboard", KeyboardTests);
         Run("clipboard", ClipboardTests);
         Run("ukrainian", UkrainianTests);
@@ -381,6 +382,80 @@ static class Tests
             result = bad.Count == 0 ? null : string.Join(" ", bad);
         });
         Check(result == null, "injected mouse lands on the right pixel (real cursor)" + (result == null ? "" : ": " + result));
+    }
+
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Native.POINT p);
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+
+    static bool WaitFor(Func<bool> done, int ms)
+    {
+        var until = DateTime.UtcNow.AddMilliseconds(ms);
+        while (DateTime.UtcNow < until) { if (done()) return true; Thread.Sleep(20); }
+        return done();
+    }
+
+    static void PointerOverlayTests()
+    {
+        using (var b = PointerOverlay.RenderRing(96))
+        {
+            int c = b.Width / 2;
+            var center = b.GetPixel(c, c); var ring = b.GetPixel(c + 19, c); var corner = b.GetPixel(0, 0);
+            Check(b.Width == 46 && corner.A == 0 && center.A > 20 && center.A < 100 && ring.A == 255 && ring.R > 200 && ring.G > 150 && ring.B < 100,
+                $"pointer ring: opaque yellow ring, light fill, clear corners (center A={center.A}, ring {ring}, corner A={corner.A})");
+        }
+        using (var b = PointerOverlay.RenderRing(144)) Check(b.Width == 68, "pointer ring grows with the monitor scale (150%)");
+
+        // End to end: the helper moves the mouse, and the ring appears at that point on the parents' screen.
+        var (pc, hc) = SocketPair();
+        var (p, h) = Pair();
+        var parent = new ParentSession(new Link(pc, p, Native.MakeThreadPerMonitorDpiAware));
+        var helper = new HelperSession(new Link(hc, h));
+        var overlay = new PointerOverlay();
+        System.Drawing.Point? got = null;
+        parent.HelperPointer += pt => { got = pt; overlay.Show(pt); };
+        parent.Start(); helper.Start();
+        IntPtr hwnd = overlay.WindowHandle;
+        Native.POINT start = default;
+        int left = 0, top = 0, w = 0, hgt = 0;
+        RunPerMonitorAware(() =>
+        {
+            GetCursorPos(out start);
+            left = Native.GetSystemMetrics(Native.SM_XVIRTUALSCREEN); top = Native.GetSystemMetrics(Native.SM_YVIRTUALSCREEN);
+            w = Native.GetSystemMetrics(Native.SM_CXVIRTUALSCREEN); hgt = Native.GetSystemMetrics(Native.SM_CYVIRTUALSCREEN);
+        });
+        try
+        {
+            int tx = w / 2 + 7, ty = hgt / 2 + 3;
+            helper.SendMouseMove(tx, ty);
+            bool shown = WaitFor(() => got != null && Native.IsWindowVisible(hwnd), 4000);
+            Check(shown && got.Value.X == left + tx && got.Value.Y == top + ty,
+                $"helper's mouse move shows the ring on the parents' screen (point {got})");
+
+            RECT r = default; IntPtr under = IntPtr.Zero;
+            RunPerMonitorAware(() =>
+            {
+                GetWindowRect(hwnd, out r);
+                under = WindowFromPoint(new Native.POINT { X = left + tx, Y = top + ty });
+            });
+            int cx = (r.Left + r.Right) / 2, cy = (r.Top + r.Bottom) / 2;
+            Check(Math.Abs(cx - (left + tx)) <= 1 && Math.Abs(cy - (top + ty)) <= 1 && r.Right - r.Left >= 46,
+                $"ring is centered on the helper's pointer (window {r.Left},{r.Top}-{r.Right},{r.Bottom})");
+            int ex = GetWindowLong(hwnd, -20); // GWL_EXSTYLE
+            Check((ex & 0x80000) != 0 && (ex & 0x20) != 0 && (ex & 0x08000000) != 0 && (ex & 0x8) != 0 && under != hwnd,
+                "ring is topmost, never takes the focus, and lets clicks through");
+
+            // The parents move their own mouse away: the ring hides.
+            RunPerMonitorAware(() => SetCursorPos(left + tx + 200, top + ty + 120));
+            Check(WaitFor(() => !Native.IsWindowVisible(hwnd), 2000), "ring hides when the parents move their own mouse");
+        }
+        finally
+        {
+            overlay.Dispose();
+            parent.Stop();
+            RunPerMonitorAware(() => SetCursorPos(start.X, start.Y));
+        }
     }
 
     static bool Pump(Func<bool> done, int ms)

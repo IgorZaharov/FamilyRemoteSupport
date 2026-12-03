@@ -230,6 +230,18 @@ namespace Dopomoha
         public event Action<Link.CloseReason> Ended;
         public event Action<string> ClipboardFromHelper;
 
+        /// <summary>The helper moved or clicked the mouse. The point is on the screen, in physical pixels.</summary>
+        public event Action<Point> HelperPointer;
+
+        private void ReportPointer()
+        {
+            // The link thread is per-monitor DPI aware, so these are physical pixels, like the capture.
+            int left = Native.GetSystemMetrics(Native.SM_XVIRTUALSCREEN), top = Native.GetSystemMetrics(Native.SM_YVIRTUALSCREEN);
+            int w = Native.GetSystemMetrics(Native.SM_CXVIRTUALSCREEN), h = Native.GetSystemMetrics(Native.SM_CYVIRTUALSCREEN);
+            int x = Math.Max(0, Math.Min(w - 1, lastX)), y = Math.Max(0, Math.Min(h - 1, lastY));
+            try { HelperPointer?.Invoke(new Point(left + x, top + y)); } catch (Exception) { }
+        }
+
         public ParentSession(Link link)
         {
             this.link = link;
@@ -314,6 +326,7 @@ namespace Dopomoha
                             lastX = r.ReadInt32(); lastY = r.ReadInt32();
                             InputInjector.MoveTo(lastX, lastY);
                         }
+                        ReportPointer();
                         break;
                     case Msg.MouseButton:
                         using (var r = Payload.Reader(p))
@@ -324,6 +337,7 @@ namespace Dopomoha
                             if (down) buttonsDown.Add(button); else buttonsDown.Remove(button);
                             InputInjector.Button(button, down, lastX, lastY);
                         }
+                        ReportPointer();
                         break;
                     case Msg.MouseWheel:
                         using (var r = Payload.Reader(p))

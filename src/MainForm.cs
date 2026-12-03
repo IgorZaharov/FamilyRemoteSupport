@@ -27,6 +27,7 @@ namespace Dopomoha
 
         private ParentSession session;
         private SessionBar bar;
+        private PointerOverlay pointer;
         private ClipboardWatcher clipboard;
 
         public MainForm(string addressOverride, bool startMinimized) : base(true)
@@ -285,6 +286,9 @@ namespace Dopomoha
             clipboard.TextCopied += t => s.SendClipboard(t);
             session.ClipboardFromHelper += t => Ui.Post(this, () => clipboard?.SetText(t));
 
+            var ring = pointer = new PointerOverlay();
+            session.HelperPointer += p => ring.Show(p);
+
             bar = new SessionBar();
             bar.StopClicked += () => s.Stop();
             bar.Show();
@@ -299,6 +303,7 @@ namespace Dopomoha
             session = null;
             Native.SetThreadExecutionState(Native.ES_CONTINUOUS);
             clipboard?.Dispose(); clipboard = null;
+            pointer?.Dispose(); pointer = null;
             var b = bar; bar = null;
             b?.Close();
             ShowStart(T.HelpFinished);

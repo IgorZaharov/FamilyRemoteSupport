@@ -1,6 +1,6 @@
 # Dopomoha (Допомога): remote help for your parents
 
-`dist\Dopomoha.exe` is one file of about 136 KB. It runs on Windows 11 with nothing to install, because it uses the .NET Framework 4.8 that is part of Windows. The same file runs on your PC and on your parents' PC. All text on screen is Ukrainian.
+`dist\Dopomoha.exe` is one file of about 140 KB. It runs on Windows 11 with nothing to install, because it uses the .NET Framework 4.8 that is part of Windows. The same file runs on your PC and on your parents' PC. All text on screen is Ukrainian.
 
 ## How it works
 
@@ -9,7 +9,7 @@ Your PC (the helper) waits for a request on one TCP port. Your router forwards t
 1. Your parents phone you and click the green button "Попросити допомоги". This click is their approval.
 2. Their app shows a 6-digit code ("Ваш код") and connects to your PC.
 3. On your PC, the "Надати допомогу" window is open. You type the code that they read to you and click "Підключитися". You can type the code before or after their request arrives.
-4. You see their screen and control the mouse, the keyboard and the clipboard (text only).
+4. You see their screen and control the mouse, the keyboard and the clipboard (text only). On their screen, a yellow ring shows where your mouse is, so that they can follow what you point at. The ring lets clicks through. It hides when they move their own mouse, and it comes back when you move yours. A Remote Desktop client does not show cursor moves that come from the app, but it shows the ring.
 5. A yellow bar stays on top of their screen. They click "Завершити допомогу" to end the session at any time.
 
 Nothing listens on your parents' PC, and the app never reconnects by itself. Each session needs a new click and a new code.
@@ -101,7 +101,7 @@ Optional command-line options: `--helper` (open the helper's window), `--address
 
 ### 1. Local test (done)
 
-The automated tests (105 checks) cover the group math, the handshake with right and wrong codes, tampering, the encrypted link, a real screen frame, mouse coordinates on real pixels, keys typed into a real text box, the keyboard hook, the clipboard rules, that every UI text is Ukrainian, that both windows draw in the light and dark theme with a transparent background for Mica, the yellow glow (drawn only around buttons that are not done, and repainted on a timer when Windows animations are on), a read-only check of the firewall rules and of the firewall policy state, the parser for policy rules, a syntax check of the PowerShell script that writes the policy rule, the code field, and the helper's flow: a code typed before the request, a wrong code with the tries left, the right code that opens the viewer, and a request that the parents cancel. The test "injected mouse lands on the right pixel (real cursor)" sometimes fails by one pixel at the screen edge. Run the tests again if it does.
+The automated tests (111 checks) cover the group math, the handshake with right and wrong codes, tampering, the encrypted link, a real screen frame, mouse coordinates on real pixels, the yellow ring that shows the helper's pointer (drawing, position, click-through, and hiding when the parents move their mouse), keys typed into a real text box, the keyboard hook, the clipboard rules, that every UI text is Ukrainian, that both windows draw in the light and dark theme with a transparent background for Mica, the yellow glow (drawn only around buttons that are not done, and repainted on a timer when Windows animations are on), a read-only check of the firewall rules and of the firewall policy state, the parser for policy rules, a syntax check of the PowerShell script that writes the policy rule, the code field, and the helper's flow: a code typed before the request, a wrong code with the tries left, the right code that opens the viewer, and a request that the parents cancel. The test "injected mouse lands on the right pixel (real cursor)" sometimes fails by one pixel at the screen edge. Run the tests again if it does.
 
 The setup buttons for all users change the system, so the automated tests do not run them. Test them by hand (see below).
 
@@ -129,7 +129,7 @@ Use two PCs in your home. Start the helper on PC A. On PC B, set the address to 
 1. Click the green button on PC B. A code appears. On PC A, open "Надати допомогу".
 2. Type a wrong code on PC A and click "Підключитися". The message shows "Залишилося спроб: 2".
 3. Type the right code. You see PC B's screen.
-4. Move the mouse, click, double-click, right-click, drag a window, and scroll.
+4. Move the mouse, click, double-click, right-click, drag a window, and scroll. On PC B, a yellow ring follows your mouse. Move the mouse on PC B: the ring hides.
 5. Open Notepad on PC B and type with English and Ukrainian layouts. Try Alt+Tab, the Windows key, Ctrl+C and Ctrl+V.
 6. Copy text on PC A and paste it on PC B. Then copy text on PC B and paste it on PC A.
 7. Copy a file in Explorer on PC A and try to paste it on PC B. Nothing must be pasted.
