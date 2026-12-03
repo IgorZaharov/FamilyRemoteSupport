@@ -109,6 +109,14 @@ namespace Dopomoha
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int cmd);
         [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
         [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+        [DllImport("user32.dll", EntryPoint = "PhysicalToLogicalPointForPerMonitorDPI")]
+        private static extern bool PhysicalToLogicalPointPerMonitor(IntPtr hwnd, ref POINT p);
+        /// <summary>Converts physical pixels to the coordinates of a window that is not per-monitor DPI aware.</summary>
+        public static void PhysicalToLogicalPoint(IntPtr hwnd, ref POINT p)
+        {
+            try { PhysicalToLogicalPointPerMonitor(hwnd, ref p); }
+            catch (EntryPointNotFoundException) { }
+        }
         [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT p, int flags);
         [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
 

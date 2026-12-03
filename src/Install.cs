@@ -319,8 +319,10 @@ namespace Dopomoha
             {
                 if (what == FirewallArg)
                 {
+                    // Each press makes the rules again from scratch: the local rule and the rule in the
+                    // local Group Policy store. A policy or a tool may have changed or removed them.
                     AddFirewallRule(port);
-                    if (FirewallState == FirewallModifyState.PolicyOverride) AddPolicyRule(port);
+                    AddPolicyRule(port);
                     return FirewallPresent(port);
                 }
                 CopyToProgramFiles();

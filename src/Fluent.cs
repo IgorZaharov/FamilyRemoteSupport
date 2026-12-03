@@ -275,11 +275,14 @@ namespace Dopomoha
         public override bool Animating => Glowing;
         public override Rectangle PaintBounds => Glowing ? Rectangle.Inflate(Bounds, GlowSize + 1, GlowSize + 1) : Bounds;
 
-        /// <summary>A done button is disabled and shows a green check mark in front of its text.</summary>
+        /// <summary>A done button that can be pressed again: it shows the check mark but stays enabled.</summary>
+        public bool Repeatable;
+
+        /// <summary>A done button is disabled (unless repeatable) and shows a green check mark in front of its text.</summary>
         public bool Done
         {
             get => done;
-            set { if (done != value) { done = value; Changed(); } Enabled = !value; }
+            set { if (done != value) { done = value; Changed(); } Enabled = !value || Repeatable; }
         }
 
         public override bool Interactive => true;

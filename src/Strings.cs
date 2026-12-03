@@ -17,7 +17,7 @@ namespace Dopomoha
         public const string StartWithWindows = "Запускати разом з Windows для всіх користувачів";
         public const string AddFirewallRules = "Додати правила брандмауера для всіх мереж";
         public static string FirewallRuleName(int port) => "Допомога (вхідний TCP " + port + ")";
-        public const string FirewallRuleDescription = "Дозволяє комп'ютеру батьків з'єднатися з вікном «Надати допомогу».";
+        public const string FirewallRuleDescription = "Дозволяє комп'ютеру отримувача з'єднатися з вікном «Надати допомогу».";
         public const string AskHelp = "Попросити допомоги";
         public const string ParentConsent = "Помічник бачитиме ваш екран і керуватиме мишею та клавіатурою, доки ви не натиснете «Завершити допомогу».";
         public const string SetupFailed = "Не вдалося виконати дію. Потрібні права адміністратора.";
@@ -54,29 +54,29 @@ namespace Dopomoha
         public static string RouterStep3(int port, string localAddresses) =>
             "Додайте правило: протокол TCP, зовнішній і внутрішній порт " + port + ", адреса " + localAddresses + " (цей комп'ютер).";
         public const string RouterStep4 = "Закріпіть за цим комп'ютером постійну адресу (резервування адреси в розділі DHCP).";
-        public const string RouterStep5 = "Увімкніть DDNS на роутері або дізнайтеся зовнішню адресу роутера. На комп'ютері батьків введіть її з портом у «Налаштування».";
+        public const string RouterStep5 = "Увімкніть DDNS на роутері або дізнайтеся зовнішню адресу роутера. На комп'ютері отримувача введіть її з портом у «Налаштування».";
         public const string RouterStep6 = "Якщо Windows запитає про брандмауер, дозвольте доступ.";
         public const string NoLocalAddress = "невідома";
-        public const string CodeHeading = "Код від батьків";
+        public const string CodeHeading = "Код від отримувача";
         public const string Connect = "Підключитися";
         public const string Decline = "Відхилити запит";
         public const string EnterSixDigits = "Код має містити 6 цифр.";
-        public const string WaitingForRequest = "Код введено. Чекаю на запит від батьків…";
-        public static string RequestArrived(string ip) => "Батьки просять допомоги (адреса " + ip + "). Введіть код і натисніть «Підключитися».";
-        public const string RequestCancelled = "Батьки скасували запит.";
+        public const string WaitingForRequest = "Код введено. Чекаю на запит від отримувача…";
+        public static string RequestArrived(string ip) => "Отримувач просить допомоги (адреса " + ip + "). Введіть код і натисніть «Підключитися».";
+        public const string RequestCancelled = "Отримувач скасував запит.";
         public const string CheckingCode = "Перевіряю код…";
         public static string WrongCode(int left) => "Неправильний код. Залишилося спроб: " + left + ".";
-        public const string WrongCodeFinal = "Код не підійшов тричі. Попросіть батьків натиснути кнопку «Попросити допомоги» ще раз.";
-        public const string LostDuringCode = "З'єднання перервалося. Попросіть батьків натиснути кнопку ще раз.";
+        public const string WrongCodeFinal = "Код не підійшов тричі. Попросіть отримувача натиснути кнопку «Попросити допомоги» ще раз.";
+        public const string LostDuringCode = "З'єднання перервалося. Попросіть отримувача натиснути кнопку ще раз.";
 
         // Viewer (helper)
-        public static string ViewerTitle(string ip) => "Екран батьків (" + ip + ")";
+        public static string ViewerTitle(string ip) => "Екран отримувача (" + ip + ")";
         public const string EndSession = "Завершити сеанс";
         public const string FullScreen = "На весь екран";
         public const string ExitFullScreen = "Вийти з повного екрана";
         public const string ViewerHint = "Клавіатура та буфер обміну передаються, коли це вікно активне.";
         public const string WaitingForPicture = "Чекаю на зображення екрана…";
-        public const string EndedByParent = "Батьки завершили сеанс допомоги.";
+        public const string EndedByParent = "Отримувач завершив сеанс допомоги.";
         public const string ConnectionLost = "З'єднання перервалося.";
 
         // Text box menu

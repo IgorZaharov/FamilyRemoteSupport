@@ -243,11 +243,11 @@ static class Tests
         lh.Closed += r => { helperReason = r; closed.Set(); };
         lp.Closed += r => parentReason = r;
         lp.Start(); lh.Start();
-        lp.Send(Msg.ClipText, Encoding.UTF8.GetBytes("від батьків"));
+        lp.Send(Msg.ClipText, Encoding.UTF8.GetBytes("від отримувача"));
         lh.Send(Msg.ClipText, Encoding.UTF8.GetBytes("від помічника"));
         var a = got.Take(5000); var b = got.Take(5000);
         var all = new[] { a, b };
-        Check(all.Contains("H:7:від батьків") && all.Contains("P:7:від помічника"), "clipboard text crosses both ways");
+        Check(all.Contains("H:7:від отримувача") && all.Contains("P:7:від помічника"), "clipboard text crosses both ways");
         lp.Close();
         Check(closed.Wait(5000) && helperReason == Link.CloseReason.PeerEnded && parentReason == Link.CloseReason.Local, "ending a session tells the other side");
     }
@@ -716,7 +716,29 @@ static class Tests
         Check(!b.Enabled && b.Done, "done button is disabled");
         b.Done = false;
         Check(b.Enabled, "button is enabled again when not done");
+        var again = new FluentButton("x") { Repeatable = true, Glow = true, Done = true };
+        Check(again.Enabled && again.Done && !again.Glowing, "repeatable done button (firewall) stays enabled, with the check mark and no glow");
+
+        // The session bar is small, starts above the taskbar, and moves away from the helper's pointer.
+        var bar = new SessionBar();
+        bar.Show();
+        Pump(() => false, 200);
+        var area = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
+        Check(bar.Height <= Ui.S(36) && bar.Bottom <= area.Bottom && bar.Bottom >= area.Bottom - Ui.S(10),
+            $"session bar is small and sits above the taskbar ({bar.Width}x{bar.Height} at {bar.Location})");
+        var bottom = bar.Location;
+        var center = new System.Drawing.Point(bar.Left + bar.Width / 2, bar.Top + bar.Height / 2);
+        var phys = new Native.POINT { X = center.X, Y = center.Y };
+        LogicalToPhysicalPointForPerMonitorDPI(bar.Handle, ref phys);
+        bar.AvoidPointer(new System.Drawing.Point(phys.X, phys.Y));
+        Check(Pump(() => bar.Top < area.Top + Ui.S(10), 1000), $"session bar moves to the top when the helper's pointer comes near (now at {bar.Location}, was {bottom})");
+        bar.AvoidPointer(new System.Drawing.Point(phys.X, phys.Y)); // far from the bar now
+        Pump(() => false, 200);
+        Check(bar.Top < area.Top + Ui.S(10), "session bar stays when the pointer is not near");
+        bar.Close();
     }
+
+    [DllImport("user32.dll")] static extern bool LogicalToPhysicalPointForPerMonitorDPI(IntPtr hwnd, ref Native.POINT p);
 
     static void InstallTests()
     {

@@ -216,15 +216,18 @@ namespace Dopomoha
             StartPosition = FormStartPosition.Manual;
             BackColor = Color.FromArgb(255, 236, 153);
             AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            Padding = new Padding(Ui.S(10), Ui.S(6), Ui.S(10), Ui.S(6));
+            Padding = new Padding(Ui.S(6), Ui.S(2), Ui.S(2), Ui.S(2));
 
-            var label = Ui.Text(T.BeingHelped, 11, true, Color.Black, 600);
+            var label = Ui.Text(T.BeingHelped, 9, true, Color.Black, 400);
+            label.Margin = new Padding(Ui.S(2));
             label.Cursor = Cursors.SizeAll;
             label.MouseDown += (s, e) => { Native.ReleaseCapture(); Native.SendMessage(Handle, 0xA1, new IntPtr(2), IntPtr.Zero); }; // drag
-            var stop = Ui.Button(T.StopHelp, 11, 210, 36, Ui.Red, Color.White, true);
+            var stop = Ui.Button(T.StopHelp, 9, 140, 24, Ui.Red, Color.White, true);
+            stop.Margin = new Padding(Ui.S(4), Ui.S(1), Ui.S(1), Ui.S(1));
+            stop.Width = TextRenderer.MeasureText(T.StopHelp, stop.Font).Width + Ui.S(20);
             stop.Click += (s, e) => RequestStop();
 
-            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.LeftToRight };
+            var row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(Ui.S(4), Ui.S(1), Ui.S(1), Ui.S(1)), WrapContents = false, FlowDirection = FlowDirection.LeftToRight, Margin = Padding.Empty };
             label.Anchor = AnchorStyles.Left;
             row.Controls.Add(label);
             row.Controls.Add(stop);
@@ -238,7 +241,7 @@ namespace Dopomoha
             {
                 var area = Screen.PrimaryScreen.WorkingArea;
                 if (!area.IntersectsWith(Bounds) || Top < area.Top || Bottom > area.Bottom)
-                    Location = new Point(area.Left + (area.Width - Width) / 2, area.Top);
+                    Location = Home(atTop);
                 Native.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); // HWND_TOPMOST, NOSIZE|NOMOVE|NOACTIVATE
             };
             Shown += (s, e) => keepVisible.Start();
@@ -260,8 +263,39 @@ namespace Dopomoha
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
+            Location = Home(false);
+        }
+
+        private bool atTop;
+
+        /// <summary>The bar's place: centered at the bottom of the work area (above the taskbar), or at the top.</summary>
+        public Point Home(bool top)
+        {
             var area = Screen.PrimaryScreen.WorkingArea;
-            Location = new Point(area.Left + (area.Width - Width) / 2, area.Top);
+            int gap = Ui.S(4);
+            return new Point(area.Left + (area.Width - Width) / 2, top ? area.Top + gap : area.Bottom - Height - gap);
+        }
+
+        /// <summary>
+        /// Moves the bar to the other edge of the screen when the helper's pointer comes near it,
+        /// so that the bar never covers what the helper wants to click. Any thread.
+        /// The point is in physical pixels.
+        /// </summary>
+        public void AvoidPointer(Point physical)
+        {
+            if (!IsHandleCreated) return;
+            try { BeginInvoke(new Action(() => Avoid(physical))); } catch (InvalidOperationException) { }
+        }
+
+        private void Avoid(Point physical)
+        {
+            var pt = new Native.POINT { X = physical.X, Y = physical.Y };
+            Native.PhysicalToLogicalPoint(Handle, ref pt);
+            var zone = Bounds;
+            zone.Inflate(Ui.S(24), Ui.S(24));
+            if (!zone.Contains(pt.X, pt.Y)) return;
+            atTop = !atTop;
+            Location = Home(atTop);
         }
 
         private void RequestStop()

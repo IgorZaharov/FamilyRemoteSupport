@@ -42,7 +42,7 @@ namespace Dopomoha
             adminButton = Add(new FluentButton(T.RelaunchAsAdmin, ButtonKind.Standard, Icons.Shield) { Click = RelaunchAsAdmin, Glow = true });
             shortcutButton = Add(new FluentButton(T.AddDesktopShortcut, ButtonKind.Standard, Icons.Link) { Click = () => RunSetup(Install.ShortcutArg), Glow = true });
             autostartButton = Add(new FluentButton(T.StartWithWindows, ButtonKind.Standard, Icons.Power) { Click = () => RunSetup(Install.AutostartArg), Glow = true });
-            firewallButton = Add(new FluentButton(T.AddFirewallRules, ButtonKind.Standard, Icons.Globe) { Click = () => RunSetup(Install.FirewallArg), Glow = true });
+            firewallButton = Add(new FluentButton(T.AddFirewallRules, ButtonKind.Standard, Icons.Globe) { Click = () => RunSetup(Install.FirewallArg), Glow = true, Repeatable = true });
             helpButton = Add(new FluentButton(T.AskHelp, ButtonKind.Accent) { Font = Fonts.BodyStrong, Click = StartRequest });
             consent = Add(new TextBlock(T.ParentConsent) { Font = Fonts.Caption, Color = t => t.TextSecondary });
             result = Add(new TextBlock("") { Font = Fonts.BodyStrong, Color = t => t.Info });
@@ -286,11 +286,11 @@ namespace Dopomoha
             clipboard.TextCopied += t => s.SendClipboard(t);
             session.ClipboardFromHelper += t => Ui.Post(this, () => clipboard?.SetText(t));
 
-            var ring = pointer = new PointerOverlay();
-            session.HelperPointer += p => ring.Show(p);
-
-            bar = new SessionBar();
+            var b = bar = new SessionBar();
             bar.StopClicked += () => s.Stop();
+
+            var ring = pointer = new PointerOverlay();
+            session.HelperPointer += p => { ring.Show(p); b.AvoidPointer(p); };
             bar.Show();
             Hide();
             Native.SetThreadExecutionState(Native.ES_CONTINUOUS | Native.ES_SYSTEM_REQUIRED | Native.ES_DISPLAY_REQUIRED);
