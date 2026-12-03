@@ -5,3 +5,6 @@ dist/
 # Local tool state
 .omc/
 .vs/
+
+# Private key backups of the signing certificate. Keep them outside the repository.
+*.pfx

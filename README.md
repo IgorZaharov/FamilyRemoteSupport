@@ -1,6 +1,6 @@
 # Dopomoha (Допомога): remote help for your parents
 
-`dist\Dopomoha.exe` is one file of about 129 KB. It runs on Windows 11 with nothing to install, because it uses the .NET Framework 4.8 that is part of Windows. The same file runs on your PC and on your parents' PC. All text on screen is Ukrainian.
+`dist\Dopomoha.exe` is one file of about 136 KB. It runs on Windows 11 with nothing to install, because it uses the .NET Framework 4.8 that is part of Windows. The same file runs on your PC and on your parents' PC. All text on screen is Ukrainian.
 
 ## How it works
 
@@ -52,9 +52,10 @@ Make sure that your provider does not use CGNAT (one public address shared by ma
 
 1. Copy `Dopomoha.exe` to the PC and start it.
 2. Click "Налаштування" and type your DDNS name or public IP with the port, for example `myhome.ddns.net:47821`. Click "Зберегти".
-3. Click "Додати ярлик на робочий стіл для всіх користувачів" and "Запускати разом з Windows для всіх користувачів". Approve the UAC prompts. After this, use the shortcut "Допомога" on the desktop.
+3. If the exe is signed (see "Sign the exe"), make the PC trust your certificate. Copy `tools\Trust-SigningCertificate.ps1` and `cert\Dopomoha-signing.cer` to one folder on the PC. Open PowerShell as administrator in that folder and run `powershell -ExecutionPolicy Bypass -File .\Trust-SigningCertificate.ps1`.
+4. Click "Додати ярлик на робочий стіл для всіх користувачів" and "Запускати разом з Windows для всіх користувачів". Approve the UAC prompts. After this, use the shortcut "Допомога" on the desktop.
 
-If you download the exe through a browser or email, Windows SmartScreen can block it because it is not signed. To prevent this, copy it with a USB stick, or open its Properties and select "Unblock".
+If you download the exe through a browser or email, Windows SmartScreen can block it. A self-signed certificate does not prevent this, because SmartScreen trusts only certificates from a commercial certificate authority and files with a download history. To prevent this, copy the exe with a USB stick, or open its Properties and select "Unblock".
 
 ## Short instruction for your parents (to print)
 
@@ -82,6 +83,17 @@ You need the .NET SDK (any recent version) for its C# compiler. No packages are 
 ```
 
 The script builds `dist\Dopomoha.exe`, then builds and runs `tests\Tests.cs`. The tests move the mouse pointer and use the clipboard for a moment, and then put both back.
+
+### Sign the exe
+
+You can sign `Dopomoha.exe` with your own self-signed certificate. The signature shows that nobody changed the file after you built it. On a PC that trusts the certificate, UAC shows your name instead of "Unknown publisher".
+
+1. Run `tools\New-SigningCertificate.ps1` one time. It creates the certificate "CN=Igor Zakharov" (use `-Name` for another name), valid for 5 years, in your user store `Cert:\CurrentUser\My`. It exports the public part to `cert\Dopomoha-signing.cer`. The certificate can sign code only. It is not a certificate authority.
+2. Back up the private key with the `Export-PfxCertificate` command that the script shows. Keep the `.pfx` file and its password outside the repository. Without the private key, you cannot sign new versions with the same certificate.
+3. Run `.\build.ps1 -Test -Sign`. The script finds the private key through the thumbprint in `cert\Dopomoha-signing.cer` and signs with SHA-256. It adds a timestamp from `http://timestamp.digicert.com`, so the signature stays valid after the certificate expires. Only the hash of the file goes to that server. If the server does not answer, the script signs without a timestamp and shows a warning.
+4. On each PC that runs the app, run `tools\Trust-SigningCertificate.ps1` as administrator one time. It adds the public certificate to "Trusted Root Certification Authorities" and "Trusted Publishers" of the local computer. To undo this, remove the certificate from both stores in `certlm.msc`.
+
+On a PC that does not trust the certificate, `Get-AuthenticodeSignature` shows the status `UnknownError` ("terminated in a root certificate which is not trusted"). The file is correctly signed, and the status changes to `Valid` after step 4.
 
 Optional command-line options: `--helper` (open the helper's window), `--address host:port`, `--port N`, `--minimized`. The app uses `--install shortcut`, `--install autostart` and `--install firewall` internally, with administrator rights.
 
