@@ -21,6 +21,7 @@ namespace Dopomoha
         public const string AskHelp = "Попросити допомоги";
         public const string ParentConsent = "Помічник бачитиме ваш екран і керуватиме мишею та клавіатурою, доки ви не натиснете «Завершити допомогу».";
         public const string SetupFailed = "Не вдалося виконати дію. Потрібні права адміністратора.";
+        public const string FirewallFailed = "Не вдалося додати правило брандмауера. Якщо в Безпеці Windows увімкнено «Блокувати всі вхідні з'єднання», вимкніть це і спробуйте ще раз.";
         public const string YourCode = "Ваш код:";
         public const string ReadCodeAloud = "Продиктуйте цей код помічнику по телефону.";
         public const string Connecting = "З'єднуюся з помічником…";

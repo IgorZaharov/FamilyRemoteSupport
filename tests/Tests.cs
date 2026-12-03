@@ -650,6 +650,48 @@ static class Tests
               Install.ShortcutPath.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory)), "shortcut is on the common desktop");
         Check(Install.SamePath(@"C:\A\b.exe", @"c:\a\B.EXE") && !Install.SamePath(@"C:\A\b.exe", @"C:\A\c.exe"), "path comparison ignores case");
         if (!Install.IsElevated) Check(!Install.Run(Install.ShortcutArg, null, 47821) && !Install.Run(Install.FirewallArg, null, 47821), "setup refuses to run without administrator rights");
+        var isAppExe = typeof(Install).GetMethod("IsAppExe", BindingFlags.NonPublic | BindingFlags.Static);
+        bool App(string path) => (bool)isAppExe.Invoke(null, new object[] { path });
+        Check(App(@"C:\Users\a\Desktop\Dopomoha.exe") && App("\"C:\\Program Files\\Dopomoha\\DOPOMOHA.EXE\"") && App(@"D:\Допомога.exe")
+              && !App(@"C:\Windows\notepad.exe") && !App("") && !App(null), "firewall block rules are matched by this app's exe name only");
+        // Rules from a policy, as Windows stores them in the registry.
+        const string ours = "v2.30|Action=Allow|Active=TRUE|Dir=In|Protocol=6|LPort=47821|Name=Допомога (вхідний TCP 47821)|";
+        Check(Install.PolicyRulePresent(47821, new[] { ours }), "policy rule: our rule counts");
+        Check(Install.PolicyRulePresent(47821, new[] { "v2.30|Action=Allow|Active=TRUE|Dir=In|Protocol=6|LPort=47000-48000|Profile=Domain|Profile=Private|Profile=Public|Name=x|" }),
+              "policy rule: port range in all three profiles counts");
+        Check(Install.PolicyRulePresent(47821, new[] { @"v2.30|Action=Allow|Active=TRUE|Dir=In|Protocol=6|App=D:\Install\Dopomoha.exe|Name=x|" }),
+              "policy rule: rule for this app's exe counts");
+        Check(!Install.PolicyRulePresent(47821, new[]
+        {
+            ours.Replace("Action=Allow", "Action=Block"),
+            ours.Replace("Active=TRUE", "Active=FALSE"),
+            ours.Replace("Dir=In", "Dir=Out"),
+            ours.Replace("Protocol=6", "Protocol=17"),
+            ours.Replace("LPort=47821", "LPort=47822"),
+            ours.Replace("|Name=", "|Profile=Private|Name="),
+            ours.Replace("|Name=", "|RA4=LocalSubnet|Name="),
+            ours.Replace("|Name=", @"|App=C:\Windows\notepad.exe|Name="),
+            "", null,
+        }), "policy rule: blocked, off, outbound, UDP, other port, one profile, restricted or other app do not count");
+        Check(Enum.IsDefined(typeof(Install.FirewallModifyState), Install.FirewallState), "firewall policy state is read (" + Install.FirewallState + ")");
+
+        // The PowerShell script that writes the policy rule has no syntax errors.
+        var scriptPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "dopomoha-policy-rule-test.ps1");
+        System.IO.File.WriteAllText(scriptPath, Install.PolicyRuleScript(47821), new UTF8Encoding(true));
+        try
+        {
+            var check = "$e = $null; [void][Management.Automation.Language.Parser]::ParseFile('" + scriptPath + "', [ref]$null, [ref]$e); exit $e.Count";
+            var psi = new System.Diagnostics.ProcessStartInfo(System.IO.Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+                "-NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(check))) { UseShellExecute = false, CreateNoWindow = true };
+            using (var p = System.Diagnostics.Process.Start(psi))
+            {
+                p.WaitForExit(60000);
+                Check(p.ExitCode == 0 && Install.PolicyRuleScript(47821).Contains("Допомога (вхідний TCP 47821)") && Install.PolicyRuleScript(47821).Contains("комп''ютеру"),
+                      "policy rule script parses, keeps the Ukrainian name, and escapes the apostrophe (parse errors: " + p.ExitCode + ")");
+            }
+        }
+        finally { System.IO.File.Delete(scriptPath); }
+
         bool fw = Install.FirewallPresent(47821);
         Check(!Install.FirewallPresent(1), "firewall check reads the rules without error (rule for port 47821: " + (fw ? "present" : "absent") + ")");
     }

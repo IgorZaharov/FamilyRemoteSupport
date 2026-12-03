@@ -1,6 +1,6 @@
 # Dopomoha (Допомога): remote help for your parents
 
-`dist\Dopomoha.exe` is one file of about 121 KB. It runs on Windows 11 with nothing to install, because it uses the .NET Framework 4.8 that is part of Windows. The same file runs on your PC and on your parents' PC. All text on screen is Ukrainian.
+`dist\Dopomoha.exe` is one file of about 129 KB. It runs on Windows 11 with nothing to install, because it uses the .NET Framework 4.8 that is part of Windows. The same file runs on your PC and on your parents' PC. All text on screen is Ukrainian.
 
 ## How it works
 
@@ -30,7 +30,7 @@ The main window has these buttons. A setup button that is not done yet has a pul
 1. "Перезапустити від імені адміністратора" starts the app again with administrator rights (UAC). Done when the app runs as administrator.
 2. "Додати ярлик на робочий стіл для всіх користувачів" puts a shortcut on the desktop of every user. Done when the shortcut exists and points to the copy in Program Files.
 3. "Запускати разом з Windows для всіх користувачів" starts the app minimized when any user signs in. Done when the start entry exists.
-4. "Додати правила брандмауера для всіх мереж" adds an inbound Windows Firewall rule for TCP port 47821 (or the `--port` value) in the Domain, Private and Public profiles. Done when the rule exists, is on, and covers all three profiles. Only the helper's PC needs this rule, because only the helper's window listens.
+4. "Додати правила брандмауера для всіх мереж" adds an inbound Windows Firewall rule for TCP port 47821 (or the `--port` value) in the Domain, Private and Public profiles. It also removes inbound rules that block this app. Windows makes such rules when someone clicks "Cancel" in its "allow access" prompt, and a block rule wins over any allow rule. On some PCs, a policy (Group Policy, device management or a tuning tool) makes Windows ignore local rules. Then the button also writes the rule to the local Group Policy store and runs `gpupdate /target:computer /force`. Done when the rule really takes effect: normally the local rule with no block rule, and on a PC with such a policy, an allow rule for the port in `HKLM\SOFTWARE\Policies\Microsoft\WindowsFirewall\FirewallRules`. If "Block all incoming connections" is on in Windows Security, no rule takes effect, and the button shows a message about it. Only the helper's PC needs this rule, because only the helper's window listens.
 5. "Попросити допомоги" shows the code and the instruction to read it to the helper by phone.
 
 Buttons 2, 3 and 4 need administrator rights. Without them, the app asks with UAC. Because other users cannot start a file in your profile, buttons 2 and 3 first copy the exe to `C:\Program Files\Dopomoha` and point there. They also copy the helper's address to `HKLM`, so that every user gets it.
@@ -89,7 +89,7 @@ Optional command-line options: `--helper` (open the helper's window), `--address
 
 ### 1. Local test (done)
 
-The automated tests (98 checks) cover the group math, the handshake with right and wrong codes, tampering, the encrypted link, a real screen frame, mouse coordinates on real pixels, keys typed into a real text box, the keyboard hook, the clipboard rules, that every UI text is Ukrainian, that both windows draw in the light and dark theme with a transparent background for Mica, the yellow glow (drawn only around buttons that are not done, and repainted on a timer when Windows animations are on), a read-only check of the firewall rules, the code field, and the helper's flow: a code typed before the request, a wrong code with the tries left, the right code that opens the viewer, and a request that the parents cancel. The test "injected mouse lands on the right pixel (real cursor)" sometimes fails by one pixel at the screen edge. Run the tests again if it does.
+The automated tests (105 checks) cover the group math, the handshake with right and wrong codes, tampering, the encrypted link, a real screen frame, mouse coordinates on real pixels, keys typed into a real text box, the keyboard hook, the clipboard rules, that every UI text is Ukrainian, that both windows draw in the light and dark theme with a transparent background for Mica, the yellow glow (drawn only around buttons that are not done, and repainted on a timer when Windows animations are on), a read-only check of the firewall rules and of the firewall policy state, the parser for policy rules, a syntax check of the PowerShell script that writes the policy rule, the code field, and the helper's flow: a code typed before the request, a wrong code with the tries left, the right code that opens the viewer, and a request that the parents cancel. The test "injected mouse lands on the right pixel (real cursor)" sometimes fails by one pixel at the screen edge. Run the tests again if it does.
 
 The setup buttons for all users change the system, so the automated tests do not run them. Test them by hand (see below).
 

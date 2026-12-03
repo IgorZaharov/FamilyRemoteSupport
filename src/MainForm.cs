@@ -160,7 +160,7 @@ namespace Dopomoha
             finally { setupRunning = false; }
             if (IsDisposed) return;
             RefreshSetupState();
-            if (ok == false) Ui.Info(this, T.SetupFailed);
+            if (ok == false) Ui.Info(this, what == Install.FirewallArg ? T.FirewallFailed : T.SetupFailed);
         }
 
         // ---------- Request ----------
